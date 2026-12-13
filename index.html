@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HealthAI — Multi-Disease Predictor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --high: #ef4444;
+      --mod: #f59e0b;
+      --low: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand h1 { font-size: 1.5rem; color: var(--accent); }
+    .brand p { font-size: 0.85rem; color: var(--muted); }
+    nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      background: var(--accent-dark);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    main { max-width: 1200px; margin: 2rem auto; padding: 0 1.25rem; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel h3 {
+      font-size: 1.05rem;
+      margin-bottom: 1rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 1rem;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.82rem;
+      color: var(--muted);
+      gap: 0.35rem;
+    }
+    input, select {
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.9rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .bmi-bar {
+      margin-top: 0.85rem;
+      font-size: 0.9rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .primary-btn {
+      display: block;
+      width: 100%;
+      max-width: 360px;
+      margin: 1.5rem auto;
+      padding: 0.9rem 1.5rem;
+      background: linear-gradient(135deg, var(--accent-dark), #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .primary-btn:disabled { opacity: 0.6; cursor: wait; }
+    .hidden { display: none; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      text-align: center;
+    }
+    .card h4 { font-size: 1rem; margin-bottom: 0.5rem; }
+    .score { font-size: 2rem; font-weight: 700; margin: 0.35rem 0; }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .risk-high { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .risk-mod { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .risk-low { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+    }
+    .status-msg { text-align: center; color: var(--muted); padding: 2rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🩺 HealthAI — Multi-Disease Predictor</h1>
+      <p>AI-Powered Risk Assessment &amp; SHAP Explainability</p>
+    </div>
+    <nav>
+      <button class="tab-btn active" data-tab="assessment">🩺 Risk Assessment</button>
+      <button class="tab-btn" data-tab="results">📊 Results &amp; SHAP</button>
+      <button class="tab-btn" data-tab="report">📄 Download Report</button>
+      <button class="tab-btn" data-tab="about">ℹ️ About</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- TAB 1: ASSESSMENT -->
+    <section id="tab-assessment">
+      <form id="predict-form">
+        <div class="panel">
+          <h3>👤 Personal Information</h3>
+          <div class="grid">
+            <label>Full Name <input type="text" name="name" placeholder="John Doe" /></label>
+            <label>Email <input type="email" name="email" placeholder="john@example.com" /></label>
+            <label>Gender
+              <select name="gender">
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+            <label>Age (years) <input type="number" name="age" min="1" max="100" value="45" /></label>
+            <label>Weight (kg) <input type="number" name="weight" min="20" max="200" step="0.5" value="75" id="weight" /></label>
+            <label>Height (cm) <input type="number" name="height" min="100" max="220" step="0.5" value="170" id="height" /></label>
+          </div>
+          <div class="bmi-bar" id="bmi-display">Calculated BMI: 26.0 — Overweight</div>
+        </div>
+
+        <div class="panel">
+          <h3>🩸 Blood &amp; Metabolic Panel</h3>
+          <div class="grid">
+            <label>Blood Glucose (mg/dL) <input type="number" name="glucose" min="50" max="300" value="100" /></label>
+            <label>Blood Pressure (mmHg) <input type="number" name="blood_pressure" min="40" max="180" value="80" /></label>
+            <label>Total Cholesterol (mg/dL) <input type="number" name="cholesterol" min="100" max="500" value="200" /></label>
+            <label>Insulin (μU/mL) <input type="number" name="insulin" min="0" max="500" value="80" /></label>
+            <label>Blood Urea (mg/dL) <input type="number" name="blood_urea" min="1" max="300" step="0.5" value="40" /></label>
+            <label>Serum Creatinine (mg/dL) <input type="number" name="creatinine" min="0.4" max="50" step="0.1" value="1.0" /></label>
+            <label>Haemoglobin (g/dL) <input type="number" name="haemoglobin" min="3" max="18" step="0.1" value="13.0" /></label>
+            <label>Sodium (mEq/L) <input type="number" name="sodium" min="100" max="170" step="0.1" value="137.0" /></label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>🫀 Cardiovascular Panel</h3>
+          <div class="grid">
+            <label>Max Heart Rate (bpm) <input type="number" name="thalach" min="60" max="220" value="150" /></label>
+            <label>ST Depression (mm) <input type="number" name="oldpeak" min="0" max="6" step="0.1" value="0.0" /></label>
+            <label>Chest Pain Type
+              <select name="cp">
+                <option value="0">Typical Angina</option>
+                <option value="1">Atypical Angina</option>
+                <option value="2">Non-Anginal</option>
+                <option value="3">Asymptomatic</option>
+              </select>
+            </label>
+            <label>Fasting Blood Sugar &gt; 120
+              <select name="fbs"><option value="0">No</option><option value="1">Yes</option></select>
+            </label>
+            <label>Exercise Induced Angina
+              <select name="exang"><option value="0">No</option><option value="1">Yes</option></select>
+            </label>
+            <label>ST Slope
+              <select name="slope">
+                <option value="0">Upsloping</option>
+                <option value="1">Flat</option>
+                <option value="2">Downsloping</option>
+              </select>
+            </label>
+            <label>Major Vessels Colored <input type="number" name="ca" min="0" max="4" value="0" /></label>
+            <label>Thalassemia
+              <select name="thal">
+                <option value="0">Normal</option>
+                <option value="1">Fixed Defect</option>
+                <option value="2">Reversible Defect</option>
+                <option value="3">Unknown</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>🫁 Liver Panel</h3>
+          <div class="grid">
+            <label>Total Bilirubin (mg/dL) <input type="number" name="total_bili" min="0.4" max="50" step="0.1" value="1.0" /></label>
+            <label>Direct Bilirubin (mg/dL) <input type="number" name="direct_bili" min="0.1" max="20" step="0.1" value="0.3" /></label>
+            <label>Alkaline Phosphatase (U/L) <input type="number" name="alk_phos" min="60" max="2000" value="200" /></label>
+            <label>ALT/SGPT (U/L) <input type="number" name="alt" min="10" max="2000" value="35" /></label>
+            <label>AST/SGOT (U/L) <input type="number" name="ast" min="10" max="3000" value="35" /></label>
+            <label>Total Proteins (g/dL) <input type="number" name="total_prot" min="2" max="9" step="0.1" value="6.5" /></label>
+            <label>Albumin (g/dL) <input type="number" name="albumin" min="0.9" max="5.5" step="0.1" value="3.5" /></label>
+            <label>Albumin/Globulin Ratio <input type="number" name="agr" min="0.3" max="2.8" step="0.01" value="1.0" /></label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>🏃 Lifestyle &amp; Medical History</h3>
+          <div class="grid">
+            <label>Hypertension <select name="hypertension"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Diabetes History <select name="diabetes_hist"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Coronary Artery Disease <select name="cad"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Anemia <select name="anemia"><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Skin Thickness (mm) <input type="number" name="skin_thick" min="0" max="100" value="23" /></label>
+            <label>Pregnancies <input type="number" name="preg" min="0" max="17" value="0" /></label>
+            <label>Diabetes Pedigree Function <input type="number" name="dpf" min="0.08" max="2.5" step="0.01" value="0.5" /></label>
+            <label>Potassium (mEq/L) <input type="number" name="potassium" min="2.5" max="10" step="0.1" value="4.5" /></label>
+            <label>Specific Gravity (Urine)
+              <select name="sg">
+                <option value="1.005">1.005</option>
+                <option value="1.010">1.010</option>
+                <option value="1.015" selected>1.015</option>
+                <option value="1.020">1.020</option>
+                <option value="1.025">1.025</option>
+              </select>
+            </label>
+            <label>Albumin in Urine (0-5)
+              <select name="albumin_u"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            </label>
+            <label>Sugar in Urine (0-5)
+              <select name="sugar_u"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            </label>
+            <label>Resting ECG
+              <select name="restecg">
+                <option value="0">Normal</option>
+                <option value="1">ST-T Abnormality</option>
+                <option value="2">Left Ventricular Hypertrophy</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" class="primary-btn" id="predict-btn">🔬 RUN AI PREDICTION</button>
+      </form>
+    </section>
+
+    <!-- TAB 2: RESULTS -->
+    <section id="tab-results" class="hidden">
+      <div id="results-empty" class="panel status-msg">Please complete the <strong>Risk Assessment</strong> first.</div>
+      <div id="results-content" class="hidden">
+        <div class="cards" id="summary-cards"></div>
+        <div class="charts-grid">
+          <div class="panel">
+            <h3>🕸️ Risk Profile Radar</h3>
+            <canvas id="radar-chart"></canvas>
+          </div>
+          <div class="panel">
+            <h3>🔍 SHAP Feature Impact</h3>
+            <label style="margin-bottom:0.75rem;">Select Disease
+              <select id="shap-disease-select"></select>
+            </label>
+            <canvas id="shap-chart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REPORT -->
+    <section id="tab-report" class="hidden">
+      <div class="panel" style="text-align:center;">
+        <h3>📄 Download Clinical Health Report (PDF)</h3>
+        <p style="color:var(--muted); margin-bottom:1rem;">Generate a downloadable PDF summary of your multi-disease risk scores and top SHAP factors.</p>
+        <button class="primary-btn" id="download-pdf-btn">⬇️ Download PDF Report</button>
+        <p id="pdf-status" style="color:var(--muted); font-size:0.85rem;"></p>
+      </div>
+    </section>
+
+    <!-- TAB 4: ABOUT -->
+    <section id="tab-about" class="hidden">
+      <div class="panel">
+        <h3>ℹ️ About HealthAI</h3>
+        <p style="color:var(--muted);">
+          HealthAI predicts risk across four conditions — <strong>Diabetes</strong>, <strong>Heart Disease</strong>,
+          <strong>Liver Disease</strong>, and <strong>Kidney Failure</strong> — using scikit-learn / XGBoost models
+          and SHAP (SHapley Additive exPlanations) for transparent feature attribution.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let lastPrediction = null;
+    let radarChart = null;
+    let shapChart = null;
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      ['assessment', 'results', 'report', 'about'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+    }
+
+    // Live BMI
+    const weightEl = document.getElementById('weight');
+    const heightEl = document.getElementById('height');
+    function updateBMI() {
+      const w = parseFloat(weightEl.value) || 75;
+      const h = (parseFloat(heightEl.value) || 170) / 100;
+      const bmi = w / (h * h);
+      const cat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
+      document.getElementById('bmi-display').textContent = `Calculated BMI: ${bmi.toFixed(1)} — ${cat}`;
+    }
+    weightEl.addEventListener('input', updateBMI);
+    heightEl.addEventListener('input', updateBMI);
+
+    // Submit prediction
+    document.getElementById('predict-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('predict-btn');
+      btn.disabled = true;
+      btn.textContent = 'Running AI models...';
+
+      const formData = new FormData(e.target);
+      const payload = {};
+      for (const [k, v] of formData.entries()) {
+        if (['name', 'email', 'gender'].includes(k)) {
+          payload[k] = v;
+        } else {
+          payload[k] = Number(v);
+        }
+      }
+
+      try {
+        const res = await fetch('/api/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        lastPrediction = await res.json();
+        renderResults(lastPrediction);
+        switchTab('results');
+      } catch (err) {
+        alert('Prediction failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔬 RUN AI PREDICTION';
+      }
+    });
+
+    function riskBadge(score) {
+      if (score >= 70) return `<span class="badge risk-high">⚠️ HIGH RISK</span>`;
+      if (score >= 40) return `<span class="badge risk-mod">⚡ MODERATE</span>`;
+      return `<span class="badge risk-low">✅ LOW RISK</span>`;
+    }
+
+    function renderResults(data) {
+      document.getElementById('results-empty').classList.add('hidden');
+      document.getElementById('results-content').classList.remove('hidden');
+
+      const cardsEl = document.getElementById('summary-cards');
+      cardsEl.innerHTML = '';
+      const labels = [];
+      const scores = [];
+
+      for (const [disease, info] of Object.entries(data.results)) {
+        const score = Math.round(info.probability * 100);
+        labels.push(disease);
+        scores.push(score);
+        cardsEl.innerHTML += `
+          <div class="card">
+            <h4>${disease}</h4>
+            <div class="score">${score}%</div>
+            ${riskBadge(score)}
+          </div>`;
+      }
+
+      if (radarChart) radarChart.destroy();
+      radarChart = new Chart(document.getElementById('radar-chart'), {
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Risk %',
+            data: scores,
+            backgroundColor: 'rgba(56, 189, 248, 0.25)',
+            borderColor: '#38bdf8',
+            pointBackgroundColor: '#38bdf8',
+          }]
+        },
+        options: {
+          scales: { r: { min: 0, max: 100, ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' }, pointLabels: { color: '#f3f4f6' } } },
+          plugins: { legend: { labels: { color: '#f3f4f6' } } }
+        }
+      });
+
+      const select = document.getElementById('shap-disease-select');
+      select.innerHTML = labels.map(l => `<option value="${l}">${l}</option>`).join('');
+      select.onchange = () => renderShap(data.shap_data[select.value]);
+      renderShap(data.shap_data[labels[0]]);
+    }
+
+    function renderShap(pairs) {
+      const top = (pairs || []).slice(0, 8);
+      if (shapChart) shapChart.destroy();
+      shapChart = new Chart(document.getElementById('shap-chart'), {
+        type: 'bar',
+        data: {
+          labels: top.map(p => p[0]),
+          datasets: [{
+            label: 'SHAP Impact',
+            data: top.map(p => p[1]),
+            backgroundColor: top.map(p => p[1] >= 0 ? 'rgba(239,68,68,0.8)' : 'rgba(16,185,129,0.8)'),
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          scales: {
+            x: { ticks: { color: '#9ca3af' }, grid: { color: '#1f2937' } },
+            y: { ticks: { color: '#f3f4f6' }, grid: { color: '#1f2937' } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    document.getElementById('download-pdf-btn').addEventListener('click', async () => {
+      const status = document.getElementById('pdf-status');
+      if (!lastPrediction) {
+        status.textContent = 'Please run a Risk Assessment first.';
+        return;
+      }
+      status.textContent = 'Generating PDF...';
+      try {
+        const res = await fetch('/api/report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(lastPrediction),
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'healthai_report.pdf';
+        a.click();
+        URL.revokeObjectURL(url);
+        status.textContent = 'PDF downloaded!';
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
